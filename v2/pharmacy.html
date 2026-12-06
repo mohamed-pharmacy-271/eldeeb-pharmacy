@@ -69,15 +69,35 @@ function err(msg) { const e = $('#loginErr'); e.hidden = !msg; e.textContent = m
 async function boot() {
   if (!CFG.supabaseUrl || !CFG.supabaseAnonKey) { err('الإعدادات ناقصة في config.js'); return; }
   const mod = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
-  sb = mod.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey);
+  // جلسة منفصلة تمامًا عن جلسة العميل اللي على نفس الدومين
+  sb = mod.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, {
+    auth: { storageKey: 'eldeeb-pharmacy-admin', persistSession: true, autoRefreshToken: true }
+  });
   const { data } = await sb.auth.getSession();
   const s = data && data.session;
-  if (s && s.user && s.user.email && !s.user.is_anonymous) showBoard();
-  else { if (s) await sb.auth.signOut(); showLogin(); }
+  if (s && s.user && s.user.email && !s.user.is_anonymous) {
+    if (await isAdmin()) showBoard(); else { await sb.auth.signOut(); showLogin('الحساب ده مش أدمن على الصيدلية.'); }
+  } else { if (s) await sb.auth.signOut(); showLogin(); }
 }
 
-function showLogin() { $('#login').hidden = false; $('#board').hidden = true; $('#btnOut').hidden = true; if (timer) clearInterval(timer); }
-function showBoard() {
+async function isAdmin() {
+  const probe = await sb.from('orders').select('id').limit(1);
+  return !probe.error;
+}
+
+function showLogin(msg) {
+  $('#login').hidden = false; $('#board').hidden = true; $('#btnOut').hidden = true;
+  $('#list').innerHTML = ''; $('#boardInfo').textContent = '';
+  err(msg || '');
+  if (timer) { clearInterval(timer); timer = null; }
+}
+let adminOk = false;
+async function showBoard() {
+  if (!adminOk) {
+    if (!(await isAdmin())) { await sb.auth.signOut(); showLogin('الإيميل ده مش أدمن على الصيدلية.'); return; }
+    adminOk = true;
+  }
+  err('');
   $('#login').hidden = true; $('#board').hidden = false; $('#btnOut').hidden = false;
   $('#boardInfo').textContent = 'أحدث الطلبات — بيتحدث لوحده كل ٢٠ ثانية';
   load();
@@ -86,6 +106,7 @@ function showBoard() {
 }
 
 async function load() {
+  if (!adminOk) return;
   const { data, error } = await sb.from('orders').select('*').order('created_at', { ascending: false }).limit(50);
   if (error) { $('#boardInfo').textContent = 'مشكلة في القراءة: ' + error.message; return; }
   const list = $('#list'); list.innerHTML = '';
@@ -137,7 +158,11 @@ function card(o) {
     b.onclick = async () => {
       b.disabled = true;
       const { error } = await sb.from('orders').update({ status: code, updated_at: new Date().toISOString() }).eq('id', o.id);
-      if (error) alert('مشكلة: ' + error.message);
+      if (error) { err('مشكلة في تحديث الحالة: ' + error.message); b.disabled = false; return; }
+      o.status = code;
+      p.textContent = label;
+      acts.querySelectorAll('button').forEach((x) => x.classList.remove('on'));
+      b.classList.add('on');
       b.disabled = false;
       load();
     };
@@ -153,12 +178,12 @@ $('#loginForm').onsubmit = async (e) => {
   const f = new FormData(e.target);
   const { error } = await sb.auth.signInWithPassword({ email: String(f.get('email')).trim(), password: String(f.get('password')) });
   if (error) return err('الدخول مش ناجح: ' + error.message);
-  const probe = await sb.from('orders').select('id').limit(1);
-  if (probe.error) { await sb.auth.signOut(); return err('الإيميل ده مش أدمن على الصيدلية.'); }
+  if (!(await isAdmin())) { await sb.auth.signOut(); return err('الإيميل ده مش أدمن على الصيدلية.'); }
+  adminOk = true;
   showBoard();
 };
 $('#btnRefresh').onclick = () => { if (sb) load(); };
-$('#btnOut').onclick = async () => { await sb.auth.signOut(); showLogin(); };
+$('#btnOut').onclick = async () => { adminOk = false; await sb.auth.signOut(); showLogin(); };
 boot();
 </script>
 </body>
