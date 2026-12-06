@@ -129,18 +129,38 @@
     return lines.join('\n');
   }
 
-  function send() {
+  let sending = false;
+
+  function waLink(msg) {
+    return 'https://wa.me/' + WA_NUMBER + '?text=' + encodeURIComponent(msg);
+  }
+
+  function showWa(msg) {
+    const box = $('#waBox');
+    if (box) { $('#waPreview').textContent = msg; box.hidden = false; }
+    const b = $('#btnWa');
+    if (b) b.onclick = () => window.open(waLink(msg), '_blank');
+  }
+
+  /* الضغط على «أرسل الطلب» هو الطلب نفسه:
+     بنستنى تأكيد الحفظ من السيرفر، وبعدها بنورّي رقم الطلب.
+     واتساب بقى اختياري وبعد كده — مش هو اللي بيعمل الطلب. */
+  async function send() {
+    if (sending) return;
     if (!validate()) return;
     const total = cart.reduce((s, i) => s + i.p * i.qty, 0);
     const msg = buildMessage(total);
-    $('#waPreview').textContent = msg;
-    $('#waBox').hidden = false;
-    const orders = load(LS_ORDERS, []);
-    orders.unshift({ code: 'ORD-' + Date.now().toString().slice(-6), status: 'جديد', total, at: new Date().toISOString() });
-    save(LS_ORDERS, orders.slice(0, 20));
-    // حفظ الطلب في الباك-إند (لو Supabase متظبط) — رسالة واتساب زي ما هي
+    const btn = $('#btnSend'), res = $('#ordResult'), errBox = $('#ordErr');
+    const title = $('#ordResultTitle'), note = $('#ordResultNote');
+
+    sending = true;
+    if (btn) { btn.disabled = true; btn.textContent = 'بنسجّل طلبك…'; }
+    if (res) res.hidden = true;
+    if (errBox) { errBox.hidden = true; errBox.textContent = ''; }
+
+    let row = null;
     if (window.V2DB && window.V2DB.real) {
-      window.V2DB.saveOrder({
+      row = await window.V2DB.saveOrder({
         total: total,
         items: cart.map(function (i) { return { n: i.n, p: i.p, qty: i.qty }; }),
         customer_name: (window.__v2user && window.__v2user.name) || null,
@@ -150,9 +170,43 @@
         lat: pin.lat, lng: pin.lng,
         delivery_time: $('#ordSlot').value,
         note: $('#ordRx').checked ? 'معاه روشتة/صورة منتج' : null
-      }).then(function (row) { if (row) window.__v2lastOrder = row; });
+      });
+    } else {
+      row = { code: 'ORD-' + Date.now().toString().slice(-6), status: 'new' };
     }
-    window.open('https://wa.me/' + WA_NUMBER + '?text=' + encodeURIComponent(msg), '_blank');
+
+    sending = false;
+    if (btn) { btn.disabled = false; btn.textContent = 'أرسل الطلب للصيدلية'; }
+
+    if (!row) {
+      // الحفظ فشل: مفيش طلب اتسجل، وبنقولها صريحة
+      if (errBox) {
+        errBox.hidden = false;
+        errBox.textContent = 'مش قادرين نسجّل طلبك دلوقتي — الطلب ما اتسجلش. جرّب تاني بعد شوية، أو ابعته على واتساب.';
+      }
+      if (res) {
+        res.hidden = false;
+        if (title) title.textContent = 'الطلب ما اتسجلش';
+        if (note) note.textContent = 'لو بعتّه على واتساب، الصيدلية هتشوفه في المحادثة بس، ومش هيظهر في شاشة الطلبات.';
+        showWa(msg);
+      }
+      return;
+    }
+
+    const orders = load(LS_ORDERS, []);
+    orders.unshift({ code: row.code, status: 'جديد', total: total, at: new Date().toISOString() });
+    save(LS_ORDERS, orders.slice(0, 20));
+
+    if (res) {
+      res.hidden = false;
+      if (title) title.textContent = 'تم تسجيل طلبك — رقم الطلب ' + row.code;
+      if (note) {
+        note.textContent = (window.V2DB && window.V2DB.real)
+          ? 'الصيدلية شايفاه دلوقتي وحالته «جديد». تقدر تتابع الحالة من «طلباتي».'
+          : 'ده وضع تجريبي على الجهاز — الطلب محفوظ محليًا بس.';
+      }
+      showWa(msg);
+    }
   }
 
   /* ---------- ربط ---------- */
