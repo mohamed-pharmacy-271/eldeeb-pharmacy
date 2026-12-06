@@ -71,7 +71,8 @@ async function boot() {
   const mod = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
   // جلسة منفصلة تمامًا عن جلسة العميل اللي على نفس الدومين
   sb = mod.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, {
-    auth: { storageKey: 'eldeeb-pharmacy-admin', persistSession: true, autoRefreshToken: true }
+    auth: { storageKey: 'eldeeb-pharmacy-admin', persistSession: true, autoRefreshToken: true },
+    global: { fetch: (u, o) => fetch(u, Object.assign({}, o, { cache: 'no-store' })) }
   });
   const { data } = await sb.auth.getSession();
   const s = data && data.session;
