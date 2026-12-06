@@ -9,7 +9,9 @@
     if (!REAL) return null;
     if (sb) return sb;
     const mod = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
-    sb = mod.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey);
+    sb = mod.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, {
+      global: { fetch: (u, o) => fetch(u, Object.assign({}, o, { cache: 'no-store' })) }
+    });
     return sb;
   }
 
