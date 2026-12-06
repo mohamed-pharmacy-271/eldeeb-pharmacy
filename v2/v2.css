@@ -82,3 +82,5 @@ label.row input{width:auto}
 select{font-family:inherit;font-size:14px;padding:11px 12px;border:1px solid var(--line);border-radius:11px;background:#fbfdff;width:100%}
 
 pre.wa{white-space:pre-wrap;background:#e8f7ee;border:1px solid #bfe7cd;border-radius:12px;padding:12px;font-family:'Cairo',sans-serif;font-size:12.5px;line-height:1.7;margin:6px 0 0}
+
+.ok { color:#0f7a4d; font-weight:700; margin:10px 0 2px; }
