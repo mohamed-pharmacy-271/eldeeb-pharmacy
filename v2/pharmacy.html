@@ -110,7 +110,8 @@ async function showBoard() {
 
 async function load() {
   if (!adminOk) return;
-  const { data, error } = await sb.from('orders').select('*').order('created_at', { ascending: false }).limit(50);
+  // كاش-باستر: نفس الـURL بيتكاش في المتصفح، فبنغيّره كل مرة
+  const { data, error } = await sb.from('orders').select('*').neq('code', '~' + Date.now()).order('created_at', { ascending: false }).limit(50);
   if (error) { $('#boardInfo').textContent = 'مشكلة في القراءة: ' + error.message; return; }
   const list = $('#list'); list.innerHTML = '';
   $('#empty').hidden = (data || []).length > 0;
