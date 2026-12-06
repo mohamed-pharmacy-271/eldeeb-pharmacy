@@ -1,3 +1,4 @@
+[hidden]{display:none!important}
 @font-face{font-family:'Cairo';src:url('../fonts/Cairo.ttf') format('truetype');font-weight:200 1000;font-display:swap}
 :root{
   --navy:#0c2340;--navy-2:#153a63;--sky:#2ea3e0;--sky-soft:#e6f4fd;
