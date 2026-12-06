@@ -1,7 +1,8 @@
-/* صيدلية الديب — v2: المتجر والسلة وتحديد الموقع على الخريطة وإرسال الطلب على واتساب */
+/* صيدلية آل حسن — v2: المتجر والسلة وتحديد الموقع على الخريطة وإرسال الطلب على واتساب */
 (function () {
   const WA_NUMBER = '201000321253'; // رقم مؤقت لحد ما فرع المحور يدّينا الرقم الرسمي
   const $ = (s) => document.querySelector(s);
+  const IN_APP = /ElDeebApp/.test(navigator.userAgent); // جوه تطبيق الأندرويد
   const LS_CART = 'eldeeb_v2_cart';
   const LS_ORDERS = 'eldeeb_v2_orders';
   const fmt = (n) => new Intl.NumberFormat('ar-EG').format(Math.round(n));
@@ -112,7 +113,7 @@
     const rx = $('#ordRx').checked;
     const lines = [
       code ? 'طلب رقم ' + code : null,
-      'طلب جديد من تطبيق صيدلية الديب',
+      'طلب جديد من تطبيق صيدلية آل حسن',
       '————————————',
       'الاسم: ' + (window.__v2user?.name || '—'),
       'الموبايل: ' + phone,
@@ -220,6 +221,11 @@
     if (waTab) {
       try { waTab.location.href = waLink(msgWithCode); opened = true; }
       catch (e) { try { waTab.close(); } catch (e2) {} opened = false; }
+    }
+    if (!opened && IN_APP) {
+      // جوه التطبيق مفيش تابات: بنفتح واتساب على طول
+      opened = true;
+      try { location.href = waLink(msgWithCode); } catch (e) { opened = false; }
     }
 
     if (res) {
