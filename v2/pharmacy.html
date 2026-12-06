@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>صيدلية الديب — الطلبات</title>
+<style>
+  :root { --green:#0f7a4d; --ink:#12211a; --line:#e3e9e5; --bg:#f5f8f6; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Cairo","Segoe UI",system-ui,sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--green); color:#fff; padding:14px 18px; display:flex; align-items:center; gap:12px; }
+  header b { font-size:18px; }
+  header .sp { flex:1; }
+  header button { background:#ffffff22; color:#fff; border:1px solid #ffffff55; border-radius:8px; padding:7px 12px; font:inherit; cursor:pointer; }
+  main { max-width:1050px; margin:0 auto; padding:18px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:18px; }
+  label { display:block; font-size:13px; margin:10px 0 4px; color:#4a5a52; }
+  input { width:100%; padding:11px; border:1px solid var(--line); border-radius:10px; font:inherit; }
+  .btn { background:var(--green); color:#fff; border:0; border-radius:10px; padding:12px 18px; font:inherit; cursor:pointer; margin-top:14px; }
+  .err { color:#b3261e; font-size:13px; margin-top:10px; }
+  .order { background:#fff; border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin-bottom:12px; }
+  .order h3 { margin:0 0 8px; font-size:16px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .pill { font-size:12px; padding:3px 10px; border-radius:999px; background:#eef4f0; color:#0f7a4d; font-weight:600; }
+  .row { font-size:14px; margin:4px 0; color:#33443b; }
+  .row a { color:var(--green); }
+  .items { margin:8px 0; padding-inline-start:18px; font-size:14px; color:#33443b; }
+  .acts { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .acts button { border:1px solid var(--line); background:#fff; border-radius:9px; padding:8px 12px; font:inherit; cursor:pointer; }
+  .acts button.on { background:var(--green); color:#fff; border-color:var(--green); }
+  .muted { color:#6b7a72; font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <b>صيدلية الديب — الطلبات الجاية</b>
+  <span class="sp"></span>
+  <button id="btnRefresh">تحديث</button>
+  <button id="btnOut" hidden>خروج</button>
+</header>
+<main>
+  <section id="login" class="card">
+    <h3 style="margin:0">دخول الصيدلية</h3>
+    <p class="muted">بإيميل الأدمن وكلمة السر بس. العميل مش بيدخل هنا.</p>
+    <form id="loginForm">
+      <label>الإيميل</label>
+      <input name="email" type="email" autocomplete="username" required>
+      <label>كلمة السر</label>
+      <input name="password" type="password" autocomplete="current-password" required>
+      <button class="btn" type="submit">دخول</button>
+      <div class="err" id="loginErr" hidden></div>
+    </form>
+  </section>
+  <section id="board" hidden>
+    <p class="muted" id="boardInfo"></p>
+    <div id="list"></div>
+    <p class="muted" id="empty" hidden>مفيش طلبات لسه.</p>
+  </section>
+</main>
+<script src="config.js"></script>
+<script type="module">
+const CFG = window.V2_CONFIG || {};
+const STATUS = [['new','جديد'],['preparing','بيتجهز'],['on_way','في الطريق'],['done','تم']];
+const $ = (s) => document.querySelector(s);
+let sb = null, timer = null;
+
+function err(msg) { const e = $('#loginErr'); e.hidden = !msg; e.textContent = msg || ''; }
+
+async function boot() {
+  if (!CFG.supabaseUrl || !CFG.supabaseAnonKey) { err('الإعدادات ناقصة في config.js'); return; }
+  const mod = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+  sb = mod.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey);
+  const { data } = await sb.auth.getSession();
+  if (data && data.session) showBoard(); else showLogin();
+}
+
+function showLogin() { $('#login').hidden = false; $('#board').hidden = true; $('#btnOut').hidden = true; if (timer) clearInterval(timer); }
+function showBoard() {
+  $('#login').hidden = true; $('#board').hidden = false; $('#btnOut').hidden = false;
+  $('#boardInfo').textContent = 'أحدث الطلبات — بيتحدث لوحده كل ٢٠ ثانية';
+  load();
+  if (timer) clearInterval(timer);
+  timer = setInterval(load, 20000);
+}
+
+async function load() {
+  const { data, error } = await sb.from('orders').select('*').order('created_at', { ascending: false }).limit(50);
+  if (error) { $('#boardInfo').textContent = 'مشكلة في القراءة: ' + error.message; return; }
+  const list = $('#list'); list.innerHTML = '';
+  $('#empty').hidden = (data || []).length > 0;
+  (data || []).forEach((o) => list.appendChild(card(o)));
+}
+
+function card(o) {
+  const d = document.createElement('div'); d.className = 'order';
+  const h = document.createElement('h3');
+  h.appendChild(document.createTextNode(o.code + ' — ' + Number(o.total) + ' ج.م'));
+  const p = document.createElement('span'); p.className = 'pill';
+  p.textContent = (STATUS.find((s) => s[0] === o.status) || [o.status, o.status])[1];
+  h.appendChild(p);
+  const t = document.createElement('span'); t.className = 'muted';
+  t.textContent = new Date(o.created_at).toLocaleString('ar-EG');
+  h.appendChild(t);
+  d.appendChild(h);
+
+  const row = (txt) => { const r = document.createElement('div'); r.className = 'row'; r.textContent = txt; d.appendChild(r); };
+  if (o.customer_name) row('الاسم: ' + o.customer_name);
+  if (o.customer_phone) row('الموبايل: ' + o.customer_phone);
+  if (o.address) row('العنوان: ' + o.address);
+  if (o.landmark) row('علامة مميزة: ' + o.landmark);
+  if (o.delivery_time) row('وقت التوصيل: ' + o.delivery_time);
+  if (o.lat && o.lng) {
+    const r = document.createElement('div'); r.className = 'row';
+    const a = document.createElement('a');
+    a.href = 'https://maps.google.com/?q=' + o.lat + ',' + o.lng;
+    a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'الموقع على الخريطة';
+    r.appendChild(a); d.appendChild(r);
+  }
+  if (Array.isArray(o.items) && o.items.length) {
+    const ul = document.createElement('ul'); ul.className = 'items';
+    o.items.forEach((it) => {
+      const li = document.createElement('li');
+      li.textContent = it.n + ' × ' + it.qty + ' = ' + (Number(it.p) * Number(it.qty)) + ' ج.م';
+      ul.appendChild(li);
+    });
+    d.appendChild(ul);
+  }
+  if (o.note) row('ملاحظة: ' + o.note);
+
+  const acts = document.createElement('div'); acts.className = 'acts';
+  STATUS.forEach(([code, label]) => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    if (o.status === code) b.className = 'on';
+    b.onclick = async () => {
+      b.disabled = true;
+      const { error } = await sb.from('orders').update({ status: code, updated_at: new Date().toISOString() }).eq('id', o.id);
+      if (error) alert('مشكلة: ' + error.message);
+      b.disabled = false;
+      load();
+    };
+    acts.appendChild(b);
+  });
+  d.appendChild(acts);
+  return d;
+}
+
+$('#loginForm').onsubmit = async (e) => {
+  e.preventDefault();
+  err('');
+  const f = new FormData(e.target);
+  const { error } = await sb.auth.signInWithPassword({ email: String(f.get('email')).trim(), password: String(f.get('password')) });
+  if (error) return err('الدخول مش ناجح: ' + error.message);
+  showBoard();
+};
+$('#btnRefresh').onclick = () => { if (sb) load(); };
+$('#btnOut').onclick = async () => { await sb.auth.signOut(); showLogin(); };
+boot();
+</script>
+</body>
+</html>
