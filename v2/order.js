@@ -103,7 +103,7 @@
   }
 
   /* ---------- رسالة واتساب ---------- */
-  function buildMessage(total) {
+  function buildMessage(total, code) {
     const phone = ($('#ordPhone').value || '').replace(/\s|-/g, '');
     const addr = $('#ordAddress').value.trim();
     const land = $('#ordLandmark').value.trim();
@@ -111,6 +111,7 @@
     const pay = $('#ordPay').value;
     const rx = $('#ordRx').checked;
     const lines = [
+      code ? 'طلب رقم ' + code : null,
       'طلب جديد من تطبيق صيدلية الديب',
       '————————————',
       'الاسم: ' + (window.__v2user?.name || '—'),
@@ -135,11 +136,25 @@
     return 'https://wa.me/' + WA_NUMBER + '?text=' + encodeURIComponent(msg);
   }
 
-  function showWa(msg) {
+  // بنفتح تاب الواتساب في نفس لحظة الضغط (قبل الانتظار) عشان المتصفح ميعتبرهوش popup
+  function openWaTab() {
+    try {
+      const w = window.open('about:blank', '_blank');
+      if (w) {
+        try { w.document.write('<!doctype html><title>واتساب</title><p style="font-family:sans-serif;padding:24px">بنسجّل طلبك…</p>'); } catch (e) {}
+      }
+      return w;
+    } catch (e) { return null; }
+  }
+
+  function showWa(msg, autoOpened) {
     const box = $('#waBox');
     if (box) { $('#waPreview').textContent = msg; box.hidden = false; }
     const b = $('#btnWa');
-    if (b) b.onclick = () => window.open(waLink(msg), '_blank');
+    if (b) {
+      b.hidden = !!autoOpened;                 // الزرار بيظهر بس لو الفتح التلقائي اتمنع
+      b.onclick = () => window.open(waLink(msg), '_blank');
+    }
   }
 
   /* الضغط على «أرسل الطلب» هو الطلب نفسه:
@@ -157,6 +172,7 @@
     if (btn) { btn.disabled = true; btn.textContent = 'بنسجّل طلبك…'; }
     if (res) res.hidden = true;
     if (errBox) { errBox.hidden = true; errBox.textContent = ''; }
+    let waTab = openWaTab();   // بيتملي بعد الحفظ، وبيتقفل لو الحفظ فشل
 
     let row = null;
     if (window.V2DB && window.V2DB.real) {
@@ -184,11 +200,12 @@
         errBox.hidden = false;
         errBox.textContent = 'مش قادرين نسجّل طلبك دلوقتي — الطلب ما اتسجلش. جرّب تاني بعد شوية، أو ابعته على واتساب.';
       }
+      if (waTab) { try { waTab.close(); } catch (e) {} waTab = null; }
       if (res) {
         res.hidden = false;
         if (title) title.textContent = 'الطلب ما اتسجلش';
         if (note) note.textContent = 'لو بعتّه على واتساب، الصيدلية هتشوفه في المحادثة بس، ومش هيظهر في شاشة الطلبات.';
-        showWa(msg);
+        showWa(msg, false);
       }
       return;
     }
@@ -197,15 +214,25 @@
     orders.unshift({ code: row.code, status: 'جديد', total: total, at: new Date().toISOString() });
     save(LS_ORDERS, orders.slice(0, 20));
 
+    // اتسجل: نبعت الرسالة على واتساب أوتوماتيك ومعاها رقم الطلب
+    const msgWithCode = buildMessage(total, row.code);
+    let opened = false;
+    if (waTab) {
+      try { waTab.location.href = waLink(msgWithCode); opened = true; }
+      catch (e) { try { waTab.close(); } catch (e2) {} opened = false; }
+    }
+
     if (res) {
       res.hidden = false;
       if (title) title.textContent = 'تم تسجيل طلبك — رقم الطلب ' + row.code;
       if (note) {
         note.textContent = (window.V2DB && window.V2DB.real)
-          ? 'الصيدلية شايفاه دلوقتي وحالته «جديد». تقدر تتابع الحالة من «طلباتي».'
+          ? (opened
+              ? 'الصيدلية شايفاه دلوقتي وحالته «جديد»، وبعتنا لك رسالة واتساب فيها الطلب. تقدر تتابع الحالة من «طلباتي».'
+              : 'الصيدلية شايفاه دلوقتي وحالته «جديد». اضغط الزرار تحت تبعت الطلب على واتساب. تقدر تتابع الحالة من «طلباتي».')
           : 'ده وضع تجريبي على الجهاز — الطلب محفوظ محليًا بس.';
       }
-      showWa(msg);
+      showWa(msgWithCode, opened);
     }
   }
 
