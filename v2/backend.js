@@ -41,7 +41,7 @@
       const c = await client();
       if (!c) return null;
       const id = await uid();
-      const { data, error } = await c.from('orders').select('*').eq('user_id', id).order('created_at', { ascending: false });
+      const { data, error } = await c.from('orders').select('*').eq('user_id', id).neq('code', '~' + Date.now()).order('created_at', { ascending: false });
       if (error) { console.warn('[V2DB] my orders failed:', error.message); return null; }
       return data || [];
     } catch (e) { console.warn('[V2DB] my orders failed:', e.message); return null; }
