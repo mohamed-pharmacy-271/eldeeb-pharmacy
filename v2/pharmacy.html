@@ -81,8 +81,10 @@ async function boot() {
 }
 
 async function isAdmin() {
-  const probe = await sb.from('orders').select('id').limit(1);
-  return !probe.error;
+  // الفحص الحقيقي: دالة is_admin في الداتابيز بتبص على إيميل الأدمن في التوكن
+  const { data, error } = await sb.rpc('is_admin');
+  if (error) return false;
+  return data === true;
 }
 
 function showLogin(msg) {
