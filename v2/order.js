@@ -138,6 +138,20 @@
     const orders = load(LS_ORDERS, []);
     orders.unshift({ code: 'ORD-' + Date.now().toString().slice(-6), status: 'جديد', total, at: new Date().toISOString() });
     save(LS_ORDERS, orders.slice(0, 20));
+    // حفظ الطلب في الباك-إند (لو Supabase متظبط) — رسالة واتساب زي ما هي
+    if (window.V2DB && window.V2DB.real) {
+      window.V2DB.saveOrder({
+        total: total,
+        items: cart.map(function (i) { return { n: i.n, p: i.p, qty: i.qty }; }),
+        customer_name: (window.__v2user && window.__v2user.name) || null,
+        customer_phone: ($('#ordPhone').value || '').replace(/\s|-/g, ''),
+        address: $('#ordAddress').value.trim(),
+        landmark: $('#ordLandmark').value.trim(),
+        lat: pin.lat, lng: pin.lng,
+        delivery_time: $('#ordSlot').value,
+        note: $('#ordRx').checked ? 'معاه روشتة/صورة منتج' : null
+      }).then(function (row) { if (row) window.__v2lastOrder = row; });
+    }
     window.open('https://wa.me/' + WA_NUMBER + '?text=' + encodeURIComponent(msg), '_blank');
   }
 
