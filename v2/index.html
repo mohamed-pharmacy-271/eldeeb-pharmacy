@@ -186,10 +186,16 @@
       <ul class="cart" id="reviewList"></ul>
       <p class="muted" id="reviewTotal"></p>
       <p class="err" id="ordErr" hidden></p>
-      <button class="btn whatsapp" id="btnSend" disabled>إرسال الطلب على واتساب</button>
-      <div id="waBox" hidden>
-        <p class="tiny">نص الرسالة اللي هتتبعت:</p>
-        <pre id="waPreview" class="wa"></pre>
+      <button class="btn" id="btnSend" disabled>أرسل الطلب للصيدلية</button>
+      <p class="tiny" id="ordPrivacy">لما تدوس «أرسل الطلب» بنسجّل رقم الموبايل والعنوان والموقع مع الطلب عند الصيدلية عشان يجهّزوه ويوصلوك. الصيدلية بس هي اللي بتشوف البيانات دي، ومحدش غيرها.</p>
+      <div id="ordResult" hidden>
+        <p class="ok" id="ordResultTitle"></p>
+        <p class="tiny" id="ordResultNote"></p>
+        <button class="btn whatsapp" id="btnWa">ابعته كمان على واتساب (اختياري)</button>
+        <div id="waBox" hidden>
+          <p class="tiny">نص الرسالة اللي هتتبعت على واتساب:</p>
+          <pre id="waPreview" class="wa"></pre>
+        </div>
       </div>
       <p class="tiny">الزر بيتفعّل بعد ما تحدد المكان وتكمل العنوان والموبايل.</p>
     </div>
