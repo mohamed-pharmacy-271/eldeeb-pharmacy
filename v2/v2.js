@@ -143,7 +143,12 @@
     sb = mod.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey);
     const { data } = await sb.auth.getSession();
     if (data.session) await loadProfile(data.session.user);
-    sb.auth.onAuthStateChange(async (_e, s) => { if (s) await loadProfile(s.user); });
+    sb.auth.onAuthStateChange(async (_e, s) => {
+      if (!s) return;
+      // تحديث الجلسة لنفس المستخدم مش لازم يعيد التوجيه — وإلا شاشة تأكيد الطلب بتضيع
+      if (user && user.id === s.user.id) return;
+      await loadProfile(s.user);
+    });
   }
   async function loadProfile(authUser) {
     const { data } = await sb.from('profiles').select('*').eq('id', authUser.id).maybeSingle();
