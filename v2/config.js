@@ -1,9 +1,9 @@
-/* إعدادات النسخة v2.
-   سيبه فاضي كده = وضع تجريبي كامل (كل حاجة على جهاز المستخدم، مفيش أي اتصال بسيرفر).
-   لما محمد يوافق ويجيب بيانات مشروع Supabase، املأ القيم تحت وبس هيتحول تلقائي للوضع الحقيقي. */
+/* إعدادات النسخة v2 — مشروع Supabase بتاع صيدلية الديب (الخطة المجانية).
+   اللي هنا المفتاح العام (publishable) بس — آمن إنه يبقى في الصفحة مع RLS شغال.
+   المفتاح السري (service_role) عمره ما يتحط هنا. */
 window.V2_CONFIG = {
-  supabaseUrl: "",          // مثال: https://xxxxx.supabase.co
-  supabaseAnonKey: "",      // المفتاح العام (anon) فقط — مش service_role
-  appleSignInEnabled: false, // محتاج Apple Developer Program مدفوع
-  adminEmails: []            // إيميلات الأدمن المسموح لها ترفع بانرات
+  supabaseUrl: "https://rerogoetmnaoecdzdohm.supabase.co",
+  supabaseAnonKey: "sb_publishable_32EuO4KZsw2dmtYPpqM0RA_ksqOHKFl",
+  appleSignInEnabled: false,
+  adminEmails: ["mohamedhassan111022+eldeeb@gmail.com"]
 };
