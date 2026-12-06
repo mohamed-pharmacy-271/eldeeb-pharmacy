@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c2340">
+<title>صيدلية الديب — محور جمال عبد الناصر</title>
+<meta name="description" content="اطلب من صيدلية الديب — محور جمال عبد الناصر، ٦ أكتوبر. توصيل ٢٤ ساعة لكل ٦ أكتوبر والشيخ زايد.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero-top">
+    <div class="brand">
+      <div class="logo">د</div>
+      <div>
+        <h1>صيدلية الديب</h1>
+        <p class="branch">فرع محور جمال عبد الناصر • ٦ أكتوبر</p>
+      </div>
+    </div>
+    <div class="open-badge">مفتوح ٢٤ ساعة</div>
+  </div>
+  <p class="tagline">اطلب واحنا نوصّلك — ٦ أكتوبر والشيخ زايد</p>
+  <div class="searchbox">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14"/></svg>
+    <input id="q" type="search" placeholder="دوّر على صنف بالاسم أو الكود" autocomplete="off">
+  </div>
+</header>
+
+<nav class="chips" id="chips"></nav>
+
+<main>
+  <div class="meta-row">
+    <span id="count">…</span>
+    <select id="sort" aria-label="ترتيب">
+      <option value="def">الترتيب الافتراضي</option>
+      <option value="asc">الأرخص أولًا</option>
+      <option value="desc">الأغلى أولًا</option>
+    </select>
+  </div>
+  <section class="grid" id="grid"></section>
+  <div id="more" hidden></div>
+  <p class="empty" id="empty" hidden>مفيش نتايج مطابقة. جرّب اسم تاني أو كود.</p>
+</main>
+
+<footer>
+  <p><strong>صيدلية الديب</strong> — محور جمال عبد الناصر، ٦ أكتوبر</p>
+  <p>توصيل ٢٤ ساعة • للاستفسار كلّمنا على واتساب</p>
+  <p class="fine">الأسعار قابلة للتغيير، والأصناف المتاحة بتتحدّث يوميًا.</p>
+</footer>
+
+<div class="cartbar" id="cartbar" hidden>
+  <button class="cart-open" id="cartOpen">
+    <span class="cart-count" id="cartCount">0</span>
+    <span>السلة</span>
+    <span class="cart-total" id="cartTotal">0 ج.م</span>
+  </button>
+</div>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-inner">
+    <div class="sheet-head">
+      <h2>طلبك</h2>
+      <button class="close" id="closeSheet" aria-label="إغلاق">✕</button>
+    </div>
+    <div id="cartItems"></div>
+    <div class="sheet-foot">
+      <div class="row"><span>الإجمالي</span><strong id="sheetTotal">0 ج.م</strong></div>
+      <p class="fine">التوصيل بيتحدد حسب المنطقة. هيتأكد معاك على واتساب.</p>
+      <button class="wa" id="sendWa">ابعت الطلب على واتساب</button>
+    </div>
+  </div>
+</div>
+
+<script src="products.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c2340">
+<title>صيدلية الديب — نسخة العملاء (تجريبية)</title>
+<link rel="stylesheet" href="v2.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+</head>
+<body>
+<div class="demo-bar" id="demoBar">نسخة تجريبية — البيانات على جهازك بس</div>
+
+<header class="hero">
+  <div class="hero-top">
+    <div class="brand">
+      <div class="logo">د</div>
+      <div>
+        <h1>صيدلية الديب</h1>
+        <p class="branch">فرع محور جمال عبد الناصر • ٦ أكتوبر</p>
+      </div>
+    </div>
+    <button class="account-chip" id="accountChip" hidden></button>
+  </div>
+  <div class="ads" id="ads" aria-label="عروض وإعلانات"></div>
+  <div class="ads-dots" id="adsDots"></div>
+</header>
+
+<nav class="tabs" id="tabs" hidden>
+  <button class="tab active" data-view="home">الرئيسية</button>
+  <button class="tab" data-view="shop">اطلب</button>
+  <button class="tab" data-view="account">حسابي</button>
+  <button class="tab" data-view="orders">طلباتي</button>
+  <button class="tab" data-view="admin" id="adminTab" hidden>الإدارة</button>
+</nav>
+
+<main>
+  <!-- شاشة الدخول -->
+  <section class="view" id="view-auth">
+    <div class="card auth-card">
+      <h2>ادخل على حسابك</h2>
+      <p class="muted">سجّل بجوجل أو آبل، وبعدها كمّل بياناتك (رقم الموبايل والعنوان وعلامة مميزة للدليفري).</p>
+      <button class="btn google" id="btnGoogle">
+        <span class="gicon">G</span> متابعة بحساب Google
+      </button>
+      <button class="btn apple" id="btnApple">
+        <span class="gicon"></span> متابعة بحساب Apple
+      </button>
+      <p class="tiny" id="authNote">تسجيل Apple محتاج حساب Apple Developer مدفوع، فهيظهر مقفول لحد ما يتفعّل.</p>
+      <button class="btn ghost" id="btnDemo">دخول تجريبي (بدون إيميل)</button>
+    </div>
+  </section>
+
+  <!-- التسجيل -->
+  <section class="view" id="view-register" hidden>
+    <div class="card">
+      <h2>كمّل بياناتك</h2>
+      <p class="muted">الحقول دي إجبارية عشان الدليفري يوصلك بسرعة.</p>
+      <form id="regForm" novalidate>
+        <label>الاسم
+          <input name="name" type="text" autocomplete="name" required placeholder="اسمك">
+        </label>
+        <label>رقم الموبايل
+          <input name="phone" type="tel" inputmode="numeric" autocomplete="tel" required placeholder="01xxxxxxxxx" maxlength="11">
+        </label>
+        <label>العنوان بالتفصيل
+          <textarea name="address" rows="2" required placeholder="المدينة، الشارع، رقم العمارة، الدور، الشقة"></textarea>
+        </label>
+        <label>علامة مميزة للدليفري
+          <input name="landmark" type="text" required placeholder="مثال: جنب مسجد النور، أمام سوبر ماركت الأمانة">
+        </label>
+        <p class="err" id="regErr" hidden></p>
+        <button class="btn primary" type="submit">حفظ ومتابعة</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- الرئيسية -->
+  <section class="view" id="view-home" hidden>
+    <div class="card">
+      <h2>أهلاً <span id="homeName">بيك</span></h2>
+      <p class="muted">اطلب من الكتالوج، وإحنا نوصّلك لكل ٦ أكتوبر والشيخ زايد.</p>
+      <div class="quick">
+        <button class="qbtn" id="btnShop">اطلب دلوقتي</button>
+        <a class="qbtn" href="../index.html">اتفرج على الكتالوج</a>
+        <button class="qbtn" data-view="orders">طلباتي</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3>خدماتنا</h3>
+      <ul class="promo-list">
+        <li>توصيل ٢٤ ساعة لكل ٦ أكتوبر والشيخ زايد</li>
+        <li>معانا صيادلة — اسأل واستشير قبل ما تطلب</li>
+        <li>الطلب من الكتالوج، وإحنا نجهزه ونوصّله</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- الحساب -->
+  <section class="view" id="view-account" hidden>
+    <div class="card">
+      <h2>بياناتي</h2>
+      <dl class="kv" id="profileList"></dl>
+      <button class="btn ghost" id="btnEdit">تعديل البيانات</button>
+      <button class="btn ghost danger" id="btnOut">خروج</button>
+    </div>
+  </section>
+
+  <!-- الطلبات -->
+  <section class="view" id="view-orders" hidden>
+    <div class="card">
+      <h2>طلباتي</h2>
+      <p class="empty" id="ordersEmpty">مفيش طلبات لسه. اطلب من الكتالوج وهيظهر هنا.</p>
+      <ul class="orders" id="ordersList"></ul>
+    </div>
+  </section>
+
+  <!-- الإدارة -->
+  <section class="view" id="view-admin" hidden>
+    <div class="card">
+      <h2>إدارة الإعلانات</h2>
+      <p class="muted">ارفع صورة البانر اللي تظهر فوق في أول التطبيق.</p>
+      <form id="adForm">
+        <label>عنوان البانر
+          <input name="title" type="text" required placeholder="مثال: خصم على مستحضرات العناية">
+        </label>
+        <label>الصورة (JPG/PNG، أفضل مقاس 1200×500)
+          <input name="file" type="file" accept="image/*" required>
+        </label>
+        <p class="err" id="adErr" hidden></p>
+        <button class="btn primary" type="submit">إضافة البانر</button>
+      </form>
+      <ul class="ad-list" id="adList"></ul>
+    </div>
+  </section>
+  <!-- المتجر + السلة + الطلب -->
+  <section class="view" id="view-shop" hidden>
+    <div class="card">
+      <h2>اطلب من الكتالوج</h2>
+      <input id="shopQ" type="search" placeholder="اكتب اسم الصنف أو الكود" autocomplete="off">
+      <ul class="plist" id="shopList"></ul>
+    </div>
+    <div class="card">
+      <h3>السلة <span class="badge" id="cartCount">0</span></h3>
+      <ul class="cart" id="cartList"></ul>
+      <p class="muted" id="cartTotal">الإجمالي: ٠ ج.م</p>
+      <button class="btn primary" id="btnCheckout">كمّل الطلب</button>
+    </div>
+  </section>
+
+  <section class="view" id="view-order" hidden>
+    <div class="card">
+      <h2>بيانات التوصيل</h2>
+      <label>الموبايل <input id="ordPhone" type="tel" inputmode="numeric" maxlength="11"></label>
+      <label>العنوان بالتفصيل <textarea id="ordAddress" rows="2"></textarea></label>
+      <label>علامة مميزة <input id="ordLandmark" type="text"></label>
+      <label>وقت التوصيل
+        <select id="ordSlot">
+          <option value="أقرب وقت ممكن">أقرب وقت ممكن</option>
+          <option value="خلال ساعة">خلال ساعة</option>
+          <option value="بكرة الصبح">بكرة الصبح</option>
+        </select>
+      </label>
+      <label>طريقة الدفع
+        <select id="ordPay">
+          <option value="كاش عند الاستلام">كاش عند الاستلام</option>
+          <option value="فيزا/ماستركارد أونلاين" disabled>فيزا/ماستركارد أونلاين (لسه مش مفعّل)</option>
+        </select>
+      </label>
+      <label class="row"><input type="checkbox" id="ordRx"> عندي روشتة أو صورة منتج هبعتها في الواتساب</label>
+    </div>
+
+    <div class="card">
+      <h3>مكان التوصيل <span class="req">مطلوب</span></h3>
+      <p class="muted">حدّد مكانك على الخريطة أو اسحب الدبوس لحد باب البيت.</p>
+      <div id="map"></div>
+      <div class="quick">
+        <button class="qbtn" id="btnGeo">استخدم موقعي الحالي</button>
+        <span class="tiny" id="geoNote"></span>
+      </div>
+      <p class="tiny" id="pinNote">لسه محدّدتش المكان</p>
+    </div>
+
+    <div class="card">
+      <h3>مراجعة الطلب</h3>
+      <ul class="cart" id="reviewList"></ul>
+      <p class="muted" id="reviewTotal"></p>
+      <p class="err" id="ordErr" hidden></p>
+      <button class="btn whatsapp" id="btnSend" disabled>إرسال الطلب على واتساب</button>
+      <div id="waBox" hidden>
+        <p class="tiny">نص الرسالة اللي هتتبعت:</p>
+        <pre id="waPreview" class="wa"></pre>
+      </div>
+      <p class="tiny">الزر بيتفعّل بعد ما تحدد المكان وتكمل العنوان والموبايل.</p>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <p><strong>صيدلية الديب</strong> — محور جمال عبد الناصر، ٦ أكتوبر • معانا صيادلة</p>
+</footer>
+
+<script src="../products.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="config.js"></script>
+<script src="v2.js"></script>
+<script src="order.js"></script>
+</body>
+</html>

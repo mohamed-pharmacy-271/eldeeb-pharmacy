@@ -1,0 +1,191 @@
+/* صيدلية الديب — v2: المتجر والسلة وتحديد الموقع على الخريطة وإرسال الطلب على واتساب */
+(function () {
+  const WA_NUMBER = '201000321253'; // رقم مؤقت لحد ما فرع المحور يدّينا الرقم الرسمي
+  const $ = (s) => document.querySelector(s);
+  const LS_CART = 'eldeeb_v2_cart';
+  const LS_ORDERS = 'eldeeb_v2_orders';
+  const fmt = (n) => new Intl.NumberFormat('ar-EG').format(Math.round(n));
+  const products = (window.PRODUCTS || []).filter((p) => p && p.n);
+  let cart = [];
+  let map = null, marker = null, pin = null;
+
+  const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+  const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+  /* ---------- السلة ---------- */
+  function renderCart() {
+    const list = $('#cartList'), rev = $('#reviewList');
+    if (list) list.innerHTML = '';
+    if (rev) rev.innerHTML = '';
+    let total = 0;
+    cart.forEach((it) => {
+      total += it.p * it.qty;
+      if (list) {
+        const li = document.createElement('li');
+        li.appendChild(Object.assign(document.createElement('span'), { textContent: it.n }));
+        const q = document.createElement('div'); q.className = 'q';
+        const minus = Object.assign(document.createElement('button'), { textContent: '−' });
+        const plus = Object.assign(document.createElement('button'), { textContent: '+' });
+        minus.onclick = () => { it.qty--; if (it.qty <= 0) cart = cart.filter((x) => x !== it); persist(); };
+        plus.onclick = () => { it.qty++; persist(); };
+        q.append(minus, Object.assign(document.createElement('span'), { textContent: it.qty }), plus);
+        li.appendChild(q);
+        list.appendChild(li);
+      }
+      if (rev) {
+        const li = document.createElement('li');
+        li.textContent = `${it.n} × ${it.qty} = ${fmt(it.p * it.qty)} ج.م`;
+        rev.appendChild(li);
+      }
+    });
+    if ($('#cartCount')) $('#cartCount').textContent = cart.reduce((s, i) => s + i.qty, 0);
+    if ($('#cartTotal')) $('#cartTotal').textContent = 'الإجمالي: ' + fmt(total) + ' ج.م';
+    if ($('#reviewTotal')) $('#reviewTotal').textContent = 'الإجمالي: ' + fmt(total) + ' ج.م';
+    validate();
+    return total;
+  }
+  function persist() { save(LS_CART, cart); renderCart(); }
+
+  function addItem(p) {
+    const found = cart.find((x) => x.n === p.n);
+    if (found) found.qty++; else cart.push({ n: p.n, p: Number(p.p) || 0, qty: 1 });
+    persist();
+  }
+
+  /* ---------- البحث ---------- */
+  function renderList(q) {
+    const box = $('#shopList');
+    if (!box) return;
+    box.innerHTML = '';
+    const term = (q || '').trim();
+    const res = (term ? products.filter((p) => p.n.includes(term) || (p.c && String(p.c).includes(term))) : products).slice(0, 24);
+    if (!res.length) { box.appendChild(Object.assign(document.createElement('li'), { textContent: 'مفيش نتايج — جرّب اسم تاني.' })); return; }
+    res.forEach((p) => {
+      const li = document.createElement('li');
+      if (p.img) { const im = document.createElement('img'); im.src = '../' + p.img; im.alt = ''; li.appendChild(im); }
+      const nm = Object.assign(document.createElement('div'), { className: 'nm', textContent: p.n });
+      const pr = Object.assign(document.createElement('div'), { className: 'pr', textContent: fmt(p.p) + ' ج.م' });
+      const btn = Object.assign(document.createElement('button'), { textContent: 'أضف' });
+      btn.onclick = () => addItem(p);
+      li.append(nm, pr, btn);
+      box.appendChild(li);
+    });
+  }
+
+  /* ---------- الخريطة ---------- */
+  function initMap() {
+    if (map || typeof L === 'undefined') return;
+    map = L.map('map', { zoomControl: true }).setView([29.9697, 30.9444], 13); // ٦ أكتوبر
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19, attribution: '© OpenStreetMap'
+    }).addTo(map);
+    map.on('click', (e) => setPin(e.latlng.lat, e.latlng.lng));
+  }
+  function setPin(lat, lng) {
+    pin = { lat: +lat.toFixed(6), lng: +lng.toFixed(6) };
+    if (marker) marker.setLatLng([pin.lat, pin.lng]);
+    else marker = L.marker([pin.lat, pin.lng], { draggable: true }).addTo(map).on('dragend', (e) => {
+      const p = e.target.getLatLng(); setPin(p.lat, p.lng);
+    });
+    $('#pinNote').textContent = 'المكان المحدد: ' + pin.lat + ' , ' + pin.lng;
+    validate();
+  }
+
+  /* ---------- التحقق ---------- */
+  function validate() {
+    const phone = ($('#ordPhone')?.value || '').replace(/\s|-/g, '');
+    const addr = ($('#ordAddress')?.value || '').trim();
+    const land = ($('#ordLandmark')?.value || '').trim();
+    const ok = /^01[0125][0-9]{8}$/.test(phone) && addr.length >= 10 && land.length >= 3 && !!pin && cart.length > 0;
+    const btn = $('#btnSend');
+    if (btn) btn.disabled = !ok;
+    return ok;
+  }
+
+  /* ---------- رسالة واتساب ---------- */
+  function buildMessage(total) {
+    const phone = ($('#ordPhone').value || '').replace(/\s|-/g, '');
+    const addr = $('#ordAddress').value.trim();
+    const land = $('#ordLandmark').value.trim();
+    const slot = $('#ordSlot').value;
+    const pay = $('#ordPay').value;
+    const rx = $('#ordRx').checked;
+    const lines = [
+      'طلب جديد من تطبيق صيدلية الديب',
+      '————————————',
+      'الاسم: ' + (window.__v2user?.name || '—'),
+      'الموبايل: ' + phone,
+      'العنوان: ' + addr,
+      'علامة مميزة: ' + land,
+      'الموقع على الخريطة: https://maps.google.com/?q=' + pin.lat + ',' + pin.lng,
+      'وقت التوصيل: ' + slot,
+      'الدفع: ' + pay,
+      rx ? 'عندي روشتة/صورة منتج — هبعتها هنا في المحادثة' : null,
+      '————————————',
+      'الأصناف:'
+    ].filter(Boolean);
+    cart.forEach((it, i) => lines.push(`${i + 1}) ${it.n} × ${it.qty} = ${fmt(it.p * it.qty)} ج.م`));
+    lines.push('————————————', 'الإجمالي: ' + fmt(total) + ' ج.م');
+    return lines.join('\n');
+  }
+
+  function send() {
+    if (!validate()) return;
+    const total = cart.reduce((s, i) => s + i.p * i.qty, 0);
+    const msg = buildMessage(total);
+    $('#waPreview').textContent = msg;
+    $('#waBox').hidden = false;
+    const orders = load(LS_ORDERS, []);
+    orders.unshift({ code: 'ORD-' + Date.now().toString().slice(-6), status: 'جديد', total, at: new Date().toISOString() });
+    save(LS_ORDERS, orders.slice(0, 20));
+    window.open('https://wa.me/' + WA_NUMBER + '?text=' + encodeURIComponent(msg), '_blank');
+  }
+
+  /* ---------- ربط ---------- */
+  function wire() {
+    const shop = $('#shopQ'); if (shop) shop.oninput = () => renderList(shop.value);
+    const bs = $('#btnShop'); if (bs) bs.onclick = () => { renderList(''); window.__v2show('shop'); };
+    const co = $('#btnCheckout'); if (co) co.onclick = () => {
+      const u = window.__v2user || {};
+      if ($('#ordPhone')) $('#ordPhone').value = u.phone || '';
+      if ($('#ordAddress')) $('#ordAddress').value = u.address || '';
+      if ($('#ordLandmark')) $('#ordLandmark').value = u.landmark || '';
+      window.__v2show('order');
+      setTimeout(() => { initMap(); if (map) map.invalidateSize(); }, 120);
+    };
+    ['ordPhone', 'ordAddress', 'ordLandmark'].forEach((id) => { const e = $('#' + id); if (e) e.oninput = validate; });
+    const geo = $('#btnGeo'); if (geo) geo.onclick = () => {
+      if (!navigator.geolocation) { $('#geoNote').textContent = 'المتصفح مش بيدعم تحديد الموقع.'; return; }
+      $('#geoNote').textContent = 'بندوّر على موقعك…';
+      navigator.geolocation.getCurrentPosition((pos) => {
+        setPin(pos.coords.latitude, pos.coords.longitude);
+        if (map) map.setView([pin.lat, pin.lng], 16);
+        $('#geoNote').textContent = '';
+      }, () => { $('#geoNote').textContent = 'مقدرناش نجيب موقعك — حدد الدبوس بإيدك.'; }, { enableHighAccuracy: true, timeout: 8000 });
+    };
+    const sendBtn = $('#btnSend'); if (sendBtn) sendBtn.onclick = send;
+  }
+
+  window.__v2orderInit = () => {
+    initMap();
+    setTimeout(() => {
+      if (map) map.invalidateSize();
+      if (window.__v2seedPin && !pin) { setPin(window.__v2seedPin.lat, window.__v2seedPin.lng); map.setView([window.__v2seedPin.lat, window.__v2seedPin.lng], 16); }
+    }, 150);
+  };
+
+  document.addEventListener('DOMContentLoaded', () => {
+    cart = load(LS_CART, []);
+    wire();
+    renderCart();
+    if ($('#shopList')) renderList('');
+  });
+  window.__v2cart = { add: addItem, render: renderCart };
+  window.__v2preview = () => {
+    if (!validate()) return 'invalid';
+    const total = cart.reduce((s, i) => s + i.p * i.qty, 0);
+    $('#waPreview').textContent = buildMessage(total);
+    $('#waBox').hidden = false;
+    return 'ok';
+  };
+})();
