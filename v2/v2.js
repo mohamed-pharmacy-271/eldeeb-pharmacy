@@ -100,14 +100,27 @@
       const d = el('div'); d.appendChild(el('dt', null, k)); d.appendChild(el('dd', null, v || '—')); list.appendChild(d);
     });
   }
-  function renderOrders() {
+  const STATUS_AR = { new: 'جديد', preparing: 'بيتجهز', on_way: 'في الطريق', done: 'تم' };
+  function paintOrders(orders) {
     const list = $('#ordersList'); list.innerHTML = '';
-    const orders = store.get('eldeeb_v2_orders', []);
     $('#ordersEmpty').hidden = orders.length > 0;
     orders.forEach((o) => {
-      const li = el('li', null, `${o.code} — ${o.status} — ${o.total} ج.م`);
+      const li = el('li');
+      li.appendChild(el('b', null, `${o.code} — ${o.status} — ${o.total} ج.م`));
+      if (o.at) li.appendChild(el('span', null, ' — ' + new Date(o.at).toLocaleString('ar-EG')));
       list.appendChild(li);
     });
+  }
+  function renderOrders() {
+    paintOrders(store.get('eldeeb_v2_orders', []));
+    if (window.V2DB && window.V2DB.real) {
+      window.V2DB.myOrders().then((rows) => {
+        if (!rows) return;
+        paintOrders(rows.map((r) => ({
+          code: r.code, status: STATUS_AR[r.status] || r.status, total: r.total, at: r.created_at
+        })));
+      });
+    }
   }
   function renderAdmin() {
     const list = $('#adList'); list.innerHTML = '';
@@ -246,6 +259,17 @@
     renderAds();
     const q = new URLSearchParams(location.search);
     const devView = q.get('view');   // للعرض التجريبي فقط: ?view=register|home|orders|admin
+    if (REAL && devView) {
+      if (q.get('cart')) {
+        const seed = (window.PRODUCTS || []).filter((p) => p && p.n && p.img).slice(0, 3).map((p) => ({ n: p.n, p: Number(p.p) || 0, qty: 1 }));
+        if (seed.length) store.set('eldeeb_v2_cart', seed);
+      }
+      const pinq = q.get('pin');
+      if (pinq && pinq.includes(',')) {
+        const pp = pinq.split(',');
+        window.__v2seedPin = { lat: parseFloat(pp[0]), lng: parseFloat(pp[1]) };
+      }
+    }
     if (devView && !REAL) {
       demoSignIn('demo', 'demo@eldeeb.local');
       if (['home','orders','admin','shop','order'].includes(devView)) {
@@ -277,7 +301,16 @@
       return;
     }
     $('#demoBar').textContent = 'نسخة v2 — متصلة بـ Supabase (حسابات حقيقية)';
-    try { await initReal(); } catch (e) { console.error(e); $('#authNote').hidden = false; showView('auth'); }
+    try {
+      await initReal();
+      const { data: s3 } = await sb.auth.getSession();
+      if (!s3 || !s3.session) await sb.auth.signInAnonymously();
+      else if (!user) await loadProfile(s3.session.user);
+    } catch (e) { console.error(e); $('#authNote').hidden = false; showView('auth'); }
+    if (devView) {
+      showView(devView);
+      if (q.get('send')) setTimeout(() => { if (window.__v2preview) window.__v2preview(); }, 1500);
+    }
   }
   document.addEventListener('DOMContentLoaded', boot);
 })();
