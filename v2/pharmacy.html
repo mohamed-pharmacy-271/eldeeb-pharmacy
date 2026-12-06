@@ -71,7 +71,9 @@ async function boot() {
   const mod = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
   sb = mod.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey);
   const { data } = await sb.auth.getSession();
-  if (data && data.session) showBoard(); else showLogin();
+  const s = data && data.session;
+  if (s && s.user && s.user.email && !s.user.is_anonymous) showBoard();
+  else { if (s) await sb.auth.signOut(); showLogin(); }
 }
 
 function showLogin() { $('#login').hidden = false; $('#board').hidden = true; $('#btnOut').hidden = true; if (timer) clearInterval(timer); }
@@ -151,6 +153,8 @@ $('#loginForm').onsubmit = async (e) => {
   const f = new FormData(e.target);
   const { error } = await sb.auth.signInWithPassword({ email: String(f.get('email')).trim(), password: String(f.get('password')) });
   if (error) return err('الدخول مش ناجح: ' + error.message);
+  const probe = await sb.from('orders').select('id').limit(1);
+  if (probe.error) { await sb.auth.signOut(); return err('الإيميل ده مش أدمن على الصيدلية.'); }
   showBoard();
 };
 $('#btnRefresh').onclick = () => { if (sb) load(); };
