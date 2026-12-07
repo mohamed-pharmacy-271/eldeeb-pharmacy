@@ -305,7 +305,7 @@
       showView('auth');
       return;
     }
-    $('#demoBar').textContent = 'نسخة v2 — متصلة بـ Supabase (حسابات حقيقية)';
+    $('#demoBar').textContent = 'نسخة تجريبية — طلبك بيتسجل ويوصل للصيدلية، والكتالوج والأسعار لسه تحت المراجعة';
     try {
       await initReal();
       const { data: s3 } = await sb.auth.getSession();
