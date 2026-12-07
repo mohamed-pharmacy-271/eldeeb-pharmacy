@@ -69,5 +69,15 @@
     } catch (e) { console.warn('[V2DB] rx sign failed:', e.message); return null; }
   }
 
-  window.V2DB = { real: REAL, client: client, saveOrder: saveOrder, myOrders: myOrders, uploadPrescription: uploadPrescription, signedRxUrl: signedRxUrl };
+  async function removePrescription(path) {
+    try {
+      const c = await client();
+      if (!c || !path) return false;
+      const { error } = await c.storage.from('prescriptions').remove([path]);
+      if (error) { console.warn('[V2DB] rx remove failed:', error.message); return false; }
+      return true;
+    } catch (e) { console.warn('[V2DB] rx remove failed:', e.message); return false; }
+  }
+
+  window.V2DB = { real: REAL, client: client, saveOrder: saveOrder, myOrders: myOrders, uploadPrescription: uploadPrescription, signedRxUrl: signedRxUrl, removePrescription: removePrescription };
 })();

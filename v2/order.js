@@ -251,7 +251,6 @@
     const land = $('#ordLandmark').value.trim();
     const slot = $('#ordSlot').value;
     const pay = $('#ordPay').value;
-    const rx = $('#ordRx').checked;
     const lines = [
       code ? 'طلب رقم ' + code : null,
       'طلب جديد من تطبيق صيدلية آل حسن',
@@ -263,7 +262,7 @@
       'الموقع على الخريطة: https://maps.google.com/?q=' + pin.lat + ',' + pin.lng,
       'وقت التوصيل: ' + slot,
       'الدفع: ' + pay,
-      rx ? 'عندي روشتة/صورة منتج — هبعتها هنا في المحادثة' : null,
+      rxUploadedPath ? 'معايا روشتة مرفوعة في التطبيق' : 'لو معاك روشتة أو صورة منتج ابعتها هنا في المحادثة',
       '————————————',
       'الأصناف:'
     ].filter(Boolean);
@@ -273,6 +272,7 @@
   }
 
   let sending = false;
+  let rxUploadedPath = null;   // مسار الروشتة المرفوعة في الطلب الحالي
 
   function waLink(msg) {
     return 'https://wa.me/' + WA_NUMBER + '?text=' + encodeURIComponent(msg);
@@ -320,6 +320,7 @@
     let rxPath = null;
     if (window.V2DB && window.V2DB.real) {
       rxPath = await uploadRx();
+      rxUploadedPath = rxPath;
       row = await window.V2DB.saveOrder({
         total: total,
         items: cart.map(function (i) { return { n: i.n, p: i.p, qty: i.qty }; }),
@@ -330,7 +331,7 @@
         lat: pin.lat, lng: pin.lng,
         delivery_time: $('#ordSlot').value,
         prescription_path: rxPath,
-        note: $('#ordRx').checked ? 'معاه روشتة/صورة منتج' : null
+        note: null
       });
     } else {
       row = { code: 'ORD-' + Date.now().toString().slice(-6), status: 'new' };
@@ -346,6 +347,8 @@
         errBox.textContent = 'مش قادرين نسجّل طلبك دلوقتي — الطلب ما اتسجلش. جرّب تاني بعد شوية، أو ابعته على واتساب.';
       }
       if (waTab) { try { waTab.close(); } catch (e) {} waTab = null; }
+      if (rxPath && window.V2DB.removePrescription) window.V2DB.removePrescription(rxPath);
+      rxUploadedPath = null;
       if (res) {
         res.hidden = false;
         if (title) title.textContent = 'الطلب ما اتسجلش';
@@ -361,6 +364,7 @@
 
     // اتسجل: نبعت الرسالة على واتساب أوتوماتيك ومعاها رقم الطلب
     const msgWithCode = buildMessage(total, row.code);
+    rxUploadedPath = null;   // الطلب اللي بعده يبدأ من غير صورة
     let opened = false;
     if (waTab) {
       try { waTab.location.href = waLink(msgWithCode); opened = true; }
