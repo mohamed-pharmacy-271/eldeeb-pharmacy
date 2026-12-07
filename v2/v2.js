@@ -110,6 +110,7 @@
       head.appendChild(el('b', null, `${o.code} — ${o.status} — ${o.total} ج.م`));
       if (o.at) head.appendChild(el('span', 'o-date', new Date(o.at).toLocaleString('ar-EG')));
       li.appendChild(head);
+      if (o.has_rx) li.appendChild(el('span', 'rx-tag', o.rx_verified ? 'الروشتة اتأكدت' : 'محتاج روشتة'));
       const items = Array.isArray(o.items) ? o.items : [];
       if (items.length) {
         li.appendChild(el('div', 'o-items', items.map((it) => `${it.n} × ${it.qty}`).join(' • ')));
@@ -129,7 +130,8 @@
       window.V2DB.myOrders().then((rows) => {
         if (!rows) return;
         paintOrders(rows.map((r) => ({
-          code: r.code, status: STATUS_AR[r.status] || r.status, total: r.total, at: r.created_at, items: r.items
+          code: r.code, status: STATUS_AR[r.status] || r.status, total: r.total, at: r.created_at,
+          items: r.items, has_rx: r.has_rx, rx_verified: r.rx_verified
         })));
       });
     }

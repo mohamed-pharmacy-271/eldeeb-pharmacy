@@ -8,6 +8,7 @@
   const LS_ORDERS = 'eldeeb_v2_orders';
   const fmt = (n) => new Intl.NumberFormat('ar-EG').format(Math.round(n));
   const products = (window.PRODUCTS || []).filter((p) => p && p.n);
+  const rxNames = new Set(products.filter((p) => p.rx).map((p) => p.n));
   let cart = [];
   let map = null, marker = null, pin = null;
 
@@ -36,7 +37,7 @@
       }
       if (rev) {
         const li = document.createElement('li');
-        li.textContent = `${it.n} × ${it.qty} = ${fmt(it.p * it.qty)} ج.م`;
+        li.textContent = `${it.n} × ${it.qty} = ${fmt(it.p * it.qty)} ج.م` + (rxNames.has(it.n) ? ' — يحتاج روشتة' : '');
         rev.appendChild(li);
       }
     });
@@ -70,6 +71,10 @@
     const li = document.createElement('li');
     if (p.img) { const im = document.createElement('img'); im.src = '../' + p.img; im.alt = ''; li.appendChild(im); }
     const nm = Object.assign(document.createElement('div'), { className: 'nm', textContent: p.n });
+    if (p.rx) {
+      const tag = Object.assign(document.createElement('span'), { className: 'rx-tag', textContent: 'يحتاج روشتة' });
+      nm.appendChild(tag);
+    }
     const pr = Object.assign(document.createElement('div'), { className: 'pr', textContent: fmt(p.p) + ' ج.م' });
     const fav = Object.assign(document.createElement('button'), { className: 'fav', textContent: '♡' });
     fav.setAttribute('aria-label', 'أضف للمفضلة');
@@ -331,6 +336,7 @@
         lat: pin.lat, lng: pin.lng,
         delivery_time: $('#ordSlot').value,
         prescription_path: rxPath,
+        has_rx: cart.some(function (i) { return rxNames.has(i.n); }),
         note: null
       });
     } else {

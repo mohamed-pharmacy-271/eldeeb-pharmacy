@@ -29,6 +29,9 @@
   .acts button { border:1px solid var(--line); background:#fff; border-radius:9px; padding:8px 12px; font:inherit; cursor:pointer; }
   .acts button.on { background:var(--green); color:#fff; border-color:var(--green); }
   .muted { color:#6b7a72; font-size:13px; }
+  .pill.warn { background:#fdf1e7; color:#a2551a; }
+  .acts button.danger { color:#b3261e; border-color:#f0c9c5; }
+  .acts button[disabled] { opacity:.45; cursor:not-allowed; }
 </style>
 </head>
 <body>
@@ -108,6 +111,23 @@ async function showBoard() {
   timer = setInterval(load, 20000);
 }
 
+async function deleteCustomer(phone) {
+  const out = { orders: 0, photos: 0, errors: [] };
+  const { data: rows, error: e0 } = await sb.from('orders').select('id,prescription_path').eq('customer_phone', phone);
+  if (e0) { out.errors.push(e0.message); return out; }
+  out.orders = (rows || []).length;
+  const paths = (rows || []).map((r) => r.prescription_path).filter(Boolean);
+  if (paths.length) {
+    const { error: e1 } = await sb.storage.from('prescriptions').remove(paths);
+    if (e1) out.errors.push('الصور: ' + e1.message); else out.photos = paths.length;
+  }
+  const { error: e2 } = await sb.from('orders').delete().eq('customer_phone', phone);
+  if (e2) out.errors.push('الطلبات: ' + e2.message);
+  const { error: e3 } = await sb.from('profiles').delete().eq('phone', phone);
+  if (e3) out.errors.push('البيانات: ' + e3.message);
+  return out;
+}
+
 async function load() {
   if (!adminOk) return;
   // كاش-باستر: نفس الـURL بيتكاش في المتصفح، فبنغيّره كل مرة
@@ -125,6 +145,11 @@ function card(o) {
   const p = document.createElement('span'); p.className = 'pill';
   p.textContent = (STATUS.find((s) => s[0] === o.status) || [o.status, o.status])[1];
   h.appendChild(p);
+  if (o.has_rx) {
+    const r = document.createElement('span'); r.className = 'pill warn';
+    r.textContent = o.rx_verified ? 'الروشتة اتأكدت' : 'محتاج روشتة';
+    h.appendChild(r);
+  }
   const t = document.createElement('span'); t.className = 'muted';
   t.textContent = new Date(o.created_at).toLocaleString('ar-EG');
   h.appendChild(t);
@@ -166,10 +191,29 @@ function card(o) {
   }
 
   const acts = document.createElement('div'); acts.className = 'acts';
+  const verified = !!o.rx_verified;
+  if (o.has_rx) {
+    const v = document.createElement('button');
+    v.textContent = verified ? '✓ تم التحقق من الروشتة' : 'تم التحقق من الروشتة';
+    if (verified) v.className = 'on';
+    v.onclick = async () => {
+      v.disabled = true;
+      const { error } = await sb.from('orders')
+        .update({ rx_verified: true, rx_verified_at: new Date().toISOString() })
+        .eq('id', o.id);
+      if (error) { err('مشكلة في تسجيل التحقق: ' + error.message); v.disabled = false; return; }
+      load();
+    };
+    acts.appendChild(v);
+  }
   STATUS.forEach(([code, label]) => {
     const b = document.createElement('button');
     b.textContent = label;
     if (o.status === code) b.className = 'on';
+    if ((code === 'on_way' || code === 'done') && o.has_rx && !verified) {
+      b.disabled = true;
+      b.title = 'لازم تأكيد الروشتة الأول';
+    }
     b.onclick = async () => {
       b.disabled = true;
       const { error } = await sb.from('orders').update({ status: code, updated_at: new Date().toISOString() }).eq('id', o.id);
@@ -183,6 +227,19 @@ function card(o) {
     };
     acts.appendChild(b);
   });
+  const del = document.createElement('button');
+  del.textContent = 'حذف بيانات العميل';
+  del.className = 'danger';
+  del.onclick = async () => {
+    if (!o.customer_phone) return;
+    if (!confirm('هيتمسح كل طلبات العميل ' + o.customer_phone + ' وصور الروشتات وبيانات حسابه. متأكد؟')) return;
+    del.disabled = true;
+    const res = await deleteCustomer(o.customer_phone);
+    if (res.errors.length) { err('حصلت مشكلة: ' + res.errors.join(' | ')); del.disabled = false; return; }
+    alert('اتمسح: ' + res.orders + ' طلب، ' + res.photos + ' صورة روشتة، وبيانات الحساب.');
+    load();
+  };
+  acts.appendChild(del);
   d.appendChild(acts);
   return d;
 }
