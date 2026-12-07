@@ -54,24 +54,164 @@
     persist();
   }
 
-  /* ---------- البحث ---------- */
+  /* ---------- البحث + المفضلة ---------- */
+  const S = window.V2Search;
+  const uid = () => (window.__v2user && window.__v2user.id) || null;
+  let favOnly = false;
+
+  function emptyRow(txt) {
+    const li = document.createElement('li');
+    li.className = 'empty-row';
+    li.textContent = txt;
+    return li;
+  }
+
+  function productRow(p) {
+    const li = document.createElement('li');
+    if (p.img) { const im = document.createElement('img'); im.src = '../' + p.img; im.alt = ''; li.appendChild(im); }
+    const nm = Object.assign(document.createElement('div'), { className: 'nm', textContent: p.n });
+    const pr = Object.assign(document.createElement('div'), { className: 'pr', textContent: fmt(p.p) + ' ج.م' });
+    const fav = Object.assign(document.createElement('button'), { className: 'fav', textContent: '♡' });
+    fav.setAttribute('aria-label', 'أضف للمفضلة');
+    const paintFav = () => {
+      const on = S.isFav(uid(), p.n);
+      fav.textContent = on ? '♥' : '♡';
+      fav.classList.toggle('on', on);
+      fav.setAttribute('aria-pressed', on ? 'true' : 'false');
+    };
+    paintFav();
+    fav.onclick = () => { S.toggleFav(uid(), p.n); paintFav(); paintFavCount(); if (favOnly) renderList($('#shopQ').value); };
+    const btn = Object.assign(document.createElement('button'), { className: 'add', textContent: 'أضف' });
+    btn.onclick = () => addItem(p);
+    li.append(nm, pr, fav, btn);
+    return li;
+  }
+
+  function paintFavCount() {
+    const c = $('#favCount');
+    if (c) c.textContent = new Intl.NumberFormat('ar-EG').format(S.favs(uid()).length);
+  }
+
   function renderList(q) {
     const box = $('#shopList');
     if (!box) return;
     box.innerHTML = '';
     const term = (q || '').trim();
-    const res = (term ? products.filter((p) => p.n.includes(term) || (p.c && String(p.c).includes(term))) : products).slice(0, 24);
-    if (!res.length) { box.appendChild(Object.assign(document.createElement('li'), { textContent: 'مفيش نتايج — جرّب اسم تاني.' })); return; }
+    let base = products;
+    if (favOnly) base = products.filter((p) => S.isFav(uid(), p.n));
+    if (favOnly && !base.length) { box.appendChild(emptyRow('مفيش أصناف في المفضلة لسه. دوس على القلب ♡ جنب أي صنف وهو هيتحفظ هنا.')); return; }
+    const res = S.search(base, term, 24);
+    if (!res.length) { box.appendChild(emptyRow('مفيش نتايج لـ «' + term + '». جرّب اسم تاني أو جزء من الاسم، أو اكتب الكود.')); return; }
+    res.forEach((p) => box.appendChild(productRow(p)));
+  }
+
+  /* اقتراحات وأنت بتكتب + آخر عمليات البحث */
+  function paintSuggestions(q) {
+    const box = $('#sugBox');
+    if (!box) return;
+    const term = (q || '').trim();
+    box.innerHTML = '';
+    if (term.length < 2) { box.hidden = true; paintRecents(); return; }
+    const res = S.search(products, term, 5);
+    if (!res.length) { box.hidden = true; return; }
     res.forEach((p) => {
-      const li = document.createElement('li');
-      if (p.img) { const im = document.createElement('img'); im.src = '../' + p.img; im.alt = ''; li.appendChild(im); }
-      const nm = Object.assign(document.createElement('div'), { className: 'nm', textContent: p.n });
-      const pr = Object.assign(document.createElement('div'), { className: 'pr', textContent: fmt(p.p) + ' ج.م' });
-      const btn = Object.assign(document.createElement('button'), { textContent: 'أضف' });
-      btn.onclick = () => addItem(p);
-      li.append(nm, pr, btn);
-      box.appendChild(li);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'sug-item';
+      const nm = document.createElement('span'); nm.className = 'sug-nm'; nm.textContent = p.n;
+      const pr = document.createElement('span'); pr.className = 'sug-pr'; pr.textContent = fmt(p.p) + ' ج.م';
+      b.append(nm, pr);
+      b.onclick = () => {
+        $('#shopQ').value = p.n;
+        S.addRecent(p.n);
+        box.hidden = true;
+        renderList(p.n);
+        paintRecents();
+      };
+      box.appendChild(b);
     });
+    box.hidden = false;
+  }
+
+  function paintRecents() {
+    const box = $('#recentBox');
+    if (!box) return;
+    const list = S.recents();
+    box.innerHTML = '';
+    if (!list.length) { box.hidden = true; return; }
+    const lbl = document.createElement('span');
+    lbl.className = 'recent-lbl';
+    lbl.textContent = 'آخر بحث: ';
+    box.appendChild(lbl);
+    list.forEach((t) => {
+      const c = document.createElement('button');
+      c.type = 'button';
+      c.className = 'chip';
+      c.textContent = t;
+      c.onclick = () => { $('#shopQ').value = t; renderList(t); paintSuggestions(''); };
+      box.appendChild(c);
+    });
+    const clr = document.createElement('button');
+    clr.type = 'button';
+    clr.className = 'chip ghost';
+    clr.textContent = 'مسح';
+    clr.onclick = () => { S.clearRecents(); paintRecents(); };
+    box.appendChild(clr);
+    box.hidden = false;
+  }
+
+  /* ---------- صورة الروشتة ---------- */
+  function shrinkImage(file) {
+    return new Promise((resolve) => {
+      if (!/^image\//.test(file.type)) return resolve(null);
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const max = 1600;
+        const k = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob((b) => resolve(b), 'image/jpeg', 0.82);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+      img.src = url;
+    });
+  }
+
+  function paintRxPreview() {
+    const input = $('#ordRxFile'), prev = $('#rxPreview'), note = $('#rxNote');
+    if (!input || !prev) return;
+    const file = input.files && input.files[0];
+    if (!file) { prev.hidden = true; prev.removeAttribute('src'); if (note) note.textContent = ''; return; }
+    if (file.size > 12 * 1024 * 1024) {
+      input.value = ''; prev.hidden = true;
+      if (note) note.textContent = 'الصورة كبيرة أوي (أكتر من ١٢ ميجا). صوّرها تاني بجودة أقل.';
+      return;
+    }
+    prev.src = URL.createObjectURL(file);
+    prev.hidden = false;
+    if (note) note.textContent = 'الصورة هتترفع مع الطلب وتتحفظ بشكل خاص — الصيدلي بس هو اللي بيشوفها.';
+  }
+
+  async function uploadRx() {
+    const input = $('#ordRxFile'), note = $('#rxNote');
+    const file = input && input.files && input.files[0];
+    if (!file) return null;
+    if (!(window.V2DB && window.V2DB.real)) return null;
+    if (note) note.textContent = 'بنرفع صورة الروشتة…';
+    try {
+      const blob = await shrinkImage(file);
+      if (!blob) throw new Error('bad image');
+      const path = await window.V2DB.uploadPrescription(blob);
+      if (!path) throw new Error('upload failed');
+      if (note) note.textContent = 'الروشتة اترفعت وهتظهر للصيدلي مع الطلب.';
+      return path;
+    } catch (e) {
+      if (note) note.textContent = 'مش قادرين نرفع الصورة دلوقتي — الطلب هيتسجل من غيرها، وتقدر تبعتها على واتساب.';
+      return null;
+    }
   }
 
   /* ---------- الخريطة ---------- */
@@ -177,7 +317,9 @@
     let waTab = openWaTab();   // بيتملي بعد الحفظ، وبيتقفل لو الحفظ فشل
 
     let row = null;
+    let rxPath = null;
     if (window.V2DB && window.V2DB.real) {
+      rxPath = await uploadRx();
       row = await window.V2DB.saveOrder({
         total: total,
         items: cart.map(function (i) { return { n: i.n, p: i.p, qty: i.qty }; }),
@@ -187,6 +329,7 @@
         landmark: $('#ordLandmark').value.trim(),
         lat: pin.lat, lng: pin.lng,
         delivery_time: $('#ordSlot').value,
+        prescription_path: rxPath,
         note: $('#ordRx').checked ? 'معاه روشتة/صورة منتج' : null
       });
     } else {
@@ -245,8 +388,24 @@
 
   /* ---------- ربط ---------- */
   function wire() {
-    const shop = $('#shopQ'); if (shop) shop.oninput = () => renderList(shop.value);
-    const bs = $('#btnShop'); if (bs) bs.onclick = () => { renderList(''); window.__v2show('shop'); };
+    const shop = $('#shopQ');
+    if (shop) {
+      shop.oninput = () => { renderList(shop.value); paintSuggestions(shop.value); };
+      shop.onfocus = () => { if (!shop.value.trim()) paintRecents(); };
+      shop.onkeydown = (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); S.addRecent(shop.value); $('#sugBox').hidden = true; renderList(shop.value); paintRecents(); }
+      };
+    }
+    const ff = $('#btnFavFilter');
+    if (ff) ff.onclick = () => {
+      favOnly = !favOnly;
+      ff.classList.toggle('on', favOnly);
+      ff.setAttribute('aria-pressed', favOnly ? 'true' : 'false');
+      renderList($('#shopQ').value);
+    };
+    const rxFile = $('#ordRxFile');
+    if (rxFile) rxFile.onchange = paintRxPreview;
+    const bs = $('#btnShop'); if (bs) bs.onclick = () => { favOnly = false; if ($('#btnFavFilter')) $('#btnFavFilter').classList.remove('on'); renderList(''); paintSuggestions(''); paintRecents(); paintFavCount(); window.__v2show('shop'); };
     const co = $('#btnCheckout'); if (co) co.onclick = () => {
       const u = window.__v2user || {};
       if ($('#ordPhone')) $('#ordPhone').value = u.phone || '';
@@ -280,9 +439,20 @@
     cart = load(LS_CART, []);
     wire();
     renderCart();
-    if ($('#shopList')) renderList('');
+    if ($('#shopList')) { renderList(''); paintFavCount(); }
   });
-  window.__v2cart = { add: addItem, render: renderCart };
+  window.__v2cart = {
+    add: addItem,
+    addMany: (items) => {
+      (items || []).forEach((it) => {
+        const found = cart.find((x) => x.n === it.n);
+        if (found) found.qty += Number(it.qty) || 1;
+        else cart.push({ n: it.n, p: Number(it.p) || 0, qty: Number(it.qty) || 1 });
+      });
+      persist();
+    },
+    render: () => { renderCart(); paintFavCount(); }
+  };
   window.__v2preview = () => {
     if (!validate()) return 'invalid';
     const total = cart.reduce((s, i) => s + i.p * i.qty, 0);

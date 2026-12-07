@@ -47,5 +47,27 @@
     } catch (e) { console.warn('[V2DB] my orders failed:', e.message); return null; }
   }
 
-  window.V2DB = { real: REAL, client: client, saveOrder: saveOrder, myOrders: myOrders };
+  async function uploadPrescription(blob) {
+    try {
+      const c = await client();
+      if (!c) return null;
+      const id = await uid();
+      const name = id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.jpg';
+      const { error } = await c.storage.from('prescriptions').upload(name, blob, { contentType: 'image/jpeg', upsert: false });
+      if (error) { console.warn('[V2DB] rx upload failed:', error.message); return null; }
+      return name;
+    } catch (e) { console.warn('[V2DB] rx upload failed:', e.message); return null; }
+  }
+
+  async function signedRxUrl(path, secs) {
+    try {
+      const c = await client();
+      if (!c || !path) return null;
+      const { data, error } = await c.storage.from('prescriptions').createSignedUrl(path, secs || 3600);
+      if (error) { console.warn('[V2DB] rx sign failed:', error.message); return null; }
+      return data.signedUrl;
+    } catch (e) { console.warn('[V2DB] rx sign failed:', e.message); return null; }
+  }
+
+  window.V2DB = { real: REAL, client: client, saveOrder: saveOrder, myOrders: myOrders, uploadPrescription: uploadPrescription, signedRxUrl: signedRxUrl };
 })();

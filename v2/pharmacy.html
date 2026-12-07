@@ -153,6 +153,17 @@ function card(o) {
     d.appendChild(ul);
   }
   if (o.note) row('ملاحظة: ' + o.note);
+  if (o.prescription_path) {
+    const r = document.createElement('div'); r.className = 'row';
+    const a = document.createElement('a');
+    a.textContent = 'صورة الروشتة (اضغط للعرض)';
+    a.target = '_blank'; a.rel = 'noopener'; a.href = '#';
+    r.appendChild(a); d.appendChild(r);
+    sb.storage.from('prescriptions').createSignedUrl(o.prescription_path, 3600).then(({ data }) => {
+      if (data && data.signedUrl) a.href = data.signedUrl;
+      else a.textContent = 'الروشتة موجودة بس مش قادرين نفتحها دلوقتي';
+    });
+  }
 
   const acts = document.createElement('div'); acts.className = 'acts';
   STATUS.forEach(([code, label]) => {

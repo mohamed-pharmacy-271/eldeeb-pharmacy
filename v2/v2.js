@@ -106,8 +106,20 @@
     $('#ordersEmpty').hidden = orders.length > 0;
     orders.forEach((o) => {
       const li = el('li');
-      li.appendChild(el('b', null, `${o.code} — ${o.status} — ${o.total} ج.م`));
-      if (o.at) li.appendChild(el('span', null, ' — ' + new Date(o.at).toLocaleString('ar-EG')));
+      const head = el('div', 'o-head');
+      head.appendChild(el('b', null, `${o.code} — ${o.status} — ${o.total} ج.م`));
+      if (o.at) head.appendChild(el('span', 'o-date', new Date(o.at).toLocaleString('ar-EG')));
+      li.appendChild(head);
+      const items = Array.isArray(o.items) ? o.items : [];
+      if (items.length) {
+        li.appendChild(el('div', 'o-items', items.map((it) => `${it.n} × ${it.qty}`).join(' • ')));
+        const again = el('button', 'o-again', 'اطلب تاني');
+        again.onclick = () => {
+          if (window.__v2cart && window.__v2cart.addMany) window.__v2cart.addMany(items);
+          showView('shop');
+        };
+        li.appendChild(again);
+      }
       list.appendChild(li);
     });
   }
@@ -117,7 +129,7 @@
       window.V2DB.myOrders().then((rows) => {
         if (!rows) return;
         paintOrders(rows.map((r) => ({
-          code: r.code, status: STATUS_AR[r.status] || r.status, total: r.total, at: r.created_at
+          code: r.code, status: STATUS_AR[r.status] || r.status, total: r.total, at: r.created_at, items: r.items
         })));
       });
     }
