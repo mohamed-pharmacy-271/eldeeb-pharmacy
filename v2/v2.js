@@ -172,6 +172,16 @@
 
   function wire() {
     $('#accountChip').onclick = () => showView('account');
+    const btnPriv = $('#btnPrivacy');
+    if (btnPriv) btnPriv.onclick = () => { location.href = 'privacy.html'; };
+    const btnDel = $('#btnDelete');
+    if (btnDel) btnDel.onclick = () => {
+      const u = user || {};
+      const msg = 'طلب حذف بياناتي من تطبيق صيدلية آل حسن\nالاسم: ' + (u.name || '') + '\nالموبايل: ' + (u.phone || '');
+      const url = 'https://wa.me/' + (window.__waNumber || '201000321253') + '?text=' + encodeURIComponent(msg);
+      const w = window.open(url, '_blank');
+      if (!w) location.href = url;
+    };
     document.querySelectorAll('.tab').forEach((t) => { t.onclick = () => showView(t.dataset.view); });
     document.querySelectorAll('[data-view]').forEach((b) => {
       if (b.classList.contains('qbtn')) b.onclick = () => showView(b.dataset.view);

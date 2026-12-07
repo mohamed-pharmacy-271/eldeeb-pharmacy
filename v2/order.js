@@ -1,6 +1,7 @@
 /* صيدلية آل حسن — v2: المتجر والسلة وتحديد الموقع على الخريطة وإرسال الطلب على واتساب */
 (function () {
   const WA_NUMBER = '201000321253'; // رقم مؤقت لحد ما فرع المحور يدّينا الرقم الرسمي
+  window.__waNumber = WA_NUMBER;
   const $ = (s) => document.querySelector(s);
   const IN_APP = /ElDeebApp/.test(navigator.userAgent); // جوه تطبيق الأندرويد
   const LS_CART = 'eldeeb_v2_cart';
