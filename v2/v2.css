@@ -1,5 +1,6 @@
 [hidden]{display:none!important}
 @font-face{font-family:'Cairo';src:url('../fonts/Cairo.ttf') format('truetype');font-weight:200 1000;font-display:swap}
+@font-face{font-family:'Rakkas';src:url('../fonts/Rakkas-Regular.ttf') format('truetype');font-weight:400;font-display:swap}
 :root{
   --navy:#0c2340;--navy-2:#153a63;--sky:#2ea3e0;--sky-soft:#e6f4fd;
   --orange:#f28c1e;--orange-soft:#fff2e2;--ink:#14263a;--muted:#6b7d91;
@@ -14,8 +15,9 @@ h1,h2,h3,p{margin:0}
 .hero{background:radial-gradient(120% 90% at 100% 0%,rgba(46,163,224,.35) 0%,rgba(46,163,224,0) 55%),linear-gradient(160deg,var(--navy) 0%,var(--navy-2) 70%,#1b4c7d 100%);color:#fff;padding:16px 16px 14px;border-radius:0 0 24px 24px;box-shadow:0 10px 30px rgba(12,35,64,.22)}
 .hero-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .brand{display:flex;align-items:center;gap:10px}
-.logo{width:44px;height:44px;border-radius:13px;background:linear-gradient(150deg,#fff,#dceefb);color:var(--navy);display:grid;place-items:center;font-weight:800;font-size:22px}
-h1{font-size:19px;font-weight:800}
+.logo{width:46px;height:46px;border-radius:14px;background:#fff;display:grid;place-items:center;padding:7px 6px}
+.logo svg{width:100%;height:auto;display:block}
+h1{font-family:'Rakkas','Cairo',serif;font-size:25px;font-weight:400;line-height:1.25;color:var(--sky);padding-bottom:2px}
 .branch{font-size:12px;opacity:.85}
 .account-chip{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:7px 12px;font-family:inherit;font-size:12px;cursor:pointer}
 .ads{margin-top:14px;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;scrollbar-width:none;border-radius:14px}
